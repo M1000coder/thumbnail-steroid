@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'">
+<title>Thumbnail Steroid — Local Thumbnail Maker</title>
+<meta name="description" content="Free local-first thumbnail maker: canvas editor, contrast checker, safe zones, presets and PNG export. No account, no watermark.">
+<style>
+:root{--bg:#f4f2fb;--card:#fff;--ink:#17122b;--mut:#5f5878;--line:#ddd6f2;--acc:#7c3aed;--acc2:#db2777;--good:#067647;--warn:#b45309;--bad:#b42318;--chip:#f1ebff}
+@media(prefers-color-scheme:dark){:root{--bg:#120e22;--card:#1d1736;--ink:#f2efff;--mut:#b3a9d6;--line:#372d5e;--chip:#2a2150}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+button,input,select,textarea{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header,main{max-width:1240px;margin:auto;padding:20px}h1{font-size:clamp(2rem,5vw,3.4rem);margin:.1em 0;line-height:1.05}
+.tag{color:var(--mut);font-size:1.1rem;max-width:760px}.pill{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.85rem;margin:2px}
+.grid{display:grid;grid-template-columns:400px 1fr;gap:16px;align-items:start}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+label{display:block;font-weight:650;margin:12px 0 4px}input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=color]{height:44px;padding:3px}input[type=range]{padding:0}input[type=checkbox]{width:auto}
+.btn{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border:0;border-radius:10px;padding:11px 18px;font-weight:800;margin:4px 4px 4px 0}
+.btn2{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:650;margin:4px 4px 4px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1}.row>.btn,.row>.btn2{flex:0 1 auto}
+canvas#stage{width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:#111;display:block}
+.preset{display:inline-block;margin:3px}.preset button{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:10px;padding:8px 10px;font-weight:650}
+.check{border-left:5px solid var(--line);padding:7px 11px;margin:7px 0;background:var(--bg);border-radius:0 10px 10px 0}
+.pass{border-color:var(--good)}.warn{border-color:var(--warn)}.fail{border-color:var(--bad)}
+.score{font-size:3rem;font-weight:900;line-height:1}.mut{color:var(--mut)}.small{font-size:.9rem}
+.variants{display:flex;gap:10px;flex-wrap:wrap}.variants figure{margin:0;width:180px}.variants img{width:100%;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <span class="pill">Free forever · MIT</span><span class="pill">Local-first</span><span class="pill">No watermark</span><span class="pill">No account</span>
+ <h1>Thumbnail Steroid</h1>
+ <p class="tag"><strong>Problem:</strong> thumbnail tools watermark exports or bury the good presets behind plans. <strong>Result:</strong> a full canvas studio — contrast scoring, safe zones, platform presets, clean PNG export — in one free file. <strong>Try it:</strong> pick a template, type three big words, export.</p>
+ <button class="btn" id="sampleBtn">▶ Try a template</button><button class="btn2" id="randomBtn">🎲 Random palette</button>
+</header>
+<main>
+<div class="grid">
+<section class="card" aria-label="Controls">
+ <h2>Canvas preset</h2><div id="presets" role="group" aria-label="Platform presets"></div>
+ <div class="row"><div><label for="cw">Width</label><input id="cw" type="number" min="200" max="4000"></div>
+ <div><label for="ch">Height</label><input id="ch" type="number" min="200" max="4000"></div></div>
+ <h2>Text</h2>
+ <label for="headline">Headline (3–5 words win)</label><textarea id="headline" rows="2"></textarea>
+ <label for="sub">Sub-line</label><input id="sub">
+ <label for="badge">Badge (e.g. NEW, 2026, FREE)</label><input id="badge">
+ <div class="row"><div><label for="fontSize">Headline size <span id="fontSizeVal"></span></label><input id="fontSize" type="range" min="30" max="320"></div>
+ <div><label for="align">Align</label><select id="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div></div>
+ <div class="row"><div><label for="textColor">Text colour</label><input id="textColor" type="color"></div>
+ <div><label for="accent">Accent / highlight</label><input id="accent" type="color"></div>
+ <div><label for="strokeColor">Outline</label><input id="strokeColor" type="color"></div></div>
+ <div class="row"><div><label for="stroke">Outline width</label><input id="stroke" type="range" min="0" max="30"></div>
+ <div><label for="highlight">Highlight bar</label><select id="highlight"><option value="none">None</option><option value="bar">Behind headline</option><option value="word">First word</option></select></div></div>
+ <h2>Background</h2>
+ <div class="row"><div><label for="bg1">Gradient start</label><input id="bg1" type="color"></div>
+ <div><label for="bg2">Gradient end</label><input id="bg2" type="color"></div>
+ <div><label for="pattern">Pattern</label><select id="pattern"><option value="none">None</option><option value="circles">Circles</option><option value="stripes">Stripes</option><option value="burst">Sunburst</option><option value="grid">Grid</option></select></div></div>
+ <label for="photo">Your photo (stays on this device)</label><input id="photo" type="file" accept="image/*">
+ <div class="row"><div><label for="photoScale">Photo scale</label><input id="photoScale" type="range" min="50" max="300"></div>
+ <div><label for="photoX">Photo X</label><input id="photoX" type="range" min="-50" max="50"></div>
+ <div><label for="darken">Darken overlay</label><input id="darken" type="range" min="0" max="85"></div></div>
+ <button class="btn2" id="removePhotoBtn">Remove photo</button>
+ <h2>Guides</h2>
+ <label><input type="checkbox" id="safeZones"> Show safe zones (title-safe, duration badge, mobile crop)</label>
+ <label><input type="checkbox" id="smallPreview"> Simulate tiny feed size (blur test)</label>
+</section>
+
+<section>
+ <div class="card"><canvas id="stage" width="1280" height="720" aria-label="Thumbnail preview canvas"></canvas>
+  <div class="row" style="margin-top:12px"><button class="btn" id="exportPngBtn">⬇ Export PNG</button>
+  <button class="btn2" id="export2xBtn">Export 2× PNG</button><button class="btn2" id="variantBtn">Save as A/B variant</button>
+  <button class="btn2" id="undoBtn">↩ Undo</button><button class="btn2" id="redoBtn">↪ Redo</button></div>
+  <p class="small mut" id="status" role="status"></p></div>
+ <div class="card"><h2>Clickability score</h2><div class="row"><div class="score" id="scoreNum">—</div><p class="mut" id="scoreVerdict"></p></div><div id="checks"></div></div>
+ <div class="card"><h2>A/B variants</h2><p class="small mut">Save versions, compare them small — the one you can read at a glance usually wins. Click a variant to restore its settings.</p><div class="variants" id="variants"></div></div>
+ <div class="card"><h2>Project backup</h2>
+  <button class="btn2" id="exportBtn">Export project JSON</button>
+  <label class="btn2">Import JSON<input type="file" id="importFile" accept="application/json" hidden></label>
+  <p class="small mut">Autosaved to this browser. Export JSON to move or back up (photo included only if under ~1.5 MB).</p></div>
+</section>
+</div>
+<footer class="mut small">Thumbnail Steroid is an original, independent tool — not affiliated with YouTube, TikTok or Instagram. The score is a readability heuristic, not a click-through guarantee. See <code>docs/PARITY_AND_LIMITS.md</code>.</footer>
+</main>
+
+<script id="core">
+"use strict";
+/* Pure engine — no DOM, unit-tested from tests/test.mjs by extraction. */
+const PRESETS=[
+ {id:"youtube",name:"YouTube 1280×720",w:1280,h:720},
+ {id:"shorts",name:"Shorts / TikTok 1080×1920",w:1080,h:1920},
+ {id:"instagram",name:"Instagram 1080×1080",w:1080,h:1080},
+ {id:"x",name:"X / Twitter 1600×900",w:1600,h:900},
+ {id:"blog",name:"Blog / OG 1200×630",w:1200,h:630},
+ {id:"pinterest",name:"Pinterest 1000×1500",w:1000,h:1500}
+];
+const TEMPLATES=[
+ {name:"Shock / curiosity",headline:"I TRIED IT\nFOR 30 DAYS",sub:"The result shocked me",badge:"30 DAYS",bg1:"#1e1b4b",bg2:"#7c3aed",textColor:"#ffffff",accent:"#facc15",pattern:"burst"},
+ {name:"Tutorial",headline:"LEARN THIS\nIN 10 MINUTES",sub:"Step by step, no fluff",badge:"TUTORIAL",bg1:"#052e16",bg2:"#16a34a",textColor:"#ffffff",accent:"#fde047",pattern:"circles"},
+ {name:"Versus",headline:"FREE vs PAID",sub:"Which one actually wins?",badge:"VS",bg1:"#450a0a",bg2:"#dc2626",textColor:"#ffffff",accent:"#ffffff",pattern:"stripes"},
+ {name:"Money / results",headline:"FROM 0 TO\n10,000",sub:"My exact system",badge:"2026",bg1:"#111827",bg2:"#b45309",textColor:"#fff7ed",accent:"#f59e0b",pattern:"grid"},
+ {name:"Mistakes",headline:"STOP DOING\nTHIS!",sub:"5 mistakes killing your growth",badge:"⚠",bg1:"#ffffff",bg2:"#fde68a",textColor:"#111827",accent:"#dc2626",pattern:"none"},
+ {name:"Calm / expert",headline:"The calm way\nto grow",sub:"A honest, complete guide",badge:"GUIDE",bg1:"#0f766e",bg2:"#164e63",textColor:"#f0fdfa",accent:"#5eead4",pattern:"circles"}
+];
+const PALETTES=[["#1e1b4b","#7c3aed","#ffffff","#facc15"],["#052e16","#16a34a","#ffffff","#fde047"],["#450a0a","#dc2626","#ffffff","#fbbf24"],["#0c4a6e","#0284c7","#ffffff","#fb923c"],["#500724","#db2777","#ffffff","#fde047"],["#111827","#374151","#ffffff","#34d399"],["#fff7ed","#fed7aa","#111827","#ea580c"],["#164e63","#0e7490","#ecfeff","#facc15"]];
+function hexToRgb(hex){const m=String(hex||"").match(/^#?([0-9a-f]{6})$/i);if(!m)return{r:0,g:0,b:0};const n=parseInt(m[1],16);return{r:n>>16&255,g:n>>8&255,b:n&255};}
+function luminance(hex){const{r,g,b}=hexToRgb(hex);const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);}
+function contrast(a,b){const l1=luminance(a),l2=luminance(b);const[hi,lo]=l1>l2?[l1,l2]:[l2,l1];return Math.round((hi+0.05)/(lo+0.05)*100)/100;}
+function bestTextOn(bg){return contrast("#ffffff",bg)>=contrast("#111111",bg)?"#ffffff":"#111111";}
+function safeZones(w,h){
+  return{
+    titleSafe:{x:Math.round(w*0.05),y:Math.round(h*0.05),w:Math.round(w*0.9),h:Math.round(h*0.9),label:"Title-safe (5% margin)"},
+    durationBadge:{x:Math.round(w*0.82),y:Math.round(h*0.88),w:Math.round(w*0.16),h:Math.round(h*0.09),label:"Duration badge — keep clear"},
+    mobileCrop:{x:Math.round(w*0.15),y:0,w:Math.round(w*0.7),h,label:"Mobile centre crop"}
+  };
+}
+function wrapWords(text,maxChars){
+  const lines=[];for(const para of String(text||"").split("\n")){
+    let line="";for(const word of para.split(/\s+/).filter(Boolean)){
+      if((line+" "+word).trim().length>maxChars&&line){lines.push(line);line=word;}else line=(line+" "+word).trim();
+    }if(line)lines.push(line);
+  }return lines.length?lines:[""];
+}
+function fitFontSize(text,w,h,base){
+  const lines=wrapWords(text,14);const longest=Math.max(...lines.map(l=>l.length),1);
+  const byWidth=w*0.92/(longest*0.58);const byHeight=h*0.62/(lines.length*1.08);
+  return Math.max(24,Math.min(base||160,Math.floor(Math.min(byWidth,byHeight))));
+}
+function scoreDesign(s){
+  const checks=[];const add=(status,label,fix,pts,max)=>checks.push({status,label,fix,pts,max});
+  const words=String(s.headline||"").trim().split(/\s+/).filter(Boolean).length;
+  add(words>=2&&words<=6?"pass":words<=9?"warn":"fail",`${words} headline word(s)`,words>6?"Cut to 3–5 big words — nobody reads a sentence at feed size.":"Short and punchy.",words>=2&&words<=6?25:words<=9?14:5,25);
+  const c=Math.min(contrast(s.textColor,s.bg1),contrast(s.textColor,s.bg2));
+  add(c>=4.5?"pass":c>=3?"warn":"fail",`Text contrast ${c}:1 (worst gradient end)`,c>=4.5?"Readable everywhere.":`Raise contrast — ${bestTextOn(s.bg1)} text would read better on this background, or add an outline/darken overlay.`,c>=4.5?25:c>=3?14:4,25);
+  const size=fitFontSize(s.headline,s.w,s.h,s.fontSize);
+  const rel=size/s.h;
+  add(rel>=0.13?"pass":rel>=0.09?"warn":"fail",`Headline ≈${size}px (${Math.round(rel*100)}% of height)`,rel>=0.13?"Big enough for a phone feed.":"Make the headline bigger or shorter — it must survive being 120px wide.",rel>=0.13?20:rel>=0.09?11:4,20);
+  const lines=wrapWords(s.headline,14).length;
+  add(lines<=3?"pass":"warn",`${lines} headline line(s)`,"1–3 lines stack best; break lines manually for control.",lines<=3?10:4,10);
+  add(s.badge?"pass":"warn",s.badge?`Badge "${s.badge}" adds a hook`:"No badge","A short badge (NEW, 2026, FREE, VS) creates a second focal point.",s.badge?10:4,10);
+  add(s.sub?"pass":"warn",s.sub?"Sub-line adds context":"No sub-line","One short sub-line can promise the payoff — keep it under 6 words.",s.sub?10:5,10);
+  const score=checks.reduce((a,x)=>a+x.pts,0);
+  return{score,checks,contrast:c,fittedSize:size,words};
+}
+function coverRect(imgW,imgH,w,h,scale,xPct){
+  const base=Math.max(w/imgW,h/imgH)*(scale/100);
+  const dw=imgW*base,dh=imgH*base;
+  return{x:(w-dw)/2+(xPct/100)*w,y:(h-dh)/2,w:dw,h:dh};
+}
+const THUMB_CORE={PRESETS,TEMPLATES,PALETTES,hexToRgb,luminance,contrast,bestTextOn,safeZones,wrapWords,fitFontSize,scoreDesign,coverRect};
+if(typeof module!=="undefined")module.exports=THUMB_CORE;
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const DEFAULTS={preset:"youtube",w:1280,h:720,headline:"I TRIED IT\nFOR 30 DAYS",sub:"The result shocked me",badge:"30 DAYS",
+ fontSize:150,align:"left",textColor:"#ffffff",accent:"#facc15",strokeColor:"#000000",stroke:8,highlight:"none",
+ bg1:"#1e1b4b",bg2:"#7c3aed",pattern:"burst",photoScale:100,photoX:0,darken:25,safeZones:false,smallPreview:false,photo:null,variants:[]};
+let state={...DEFAULTS};
+try{const saved=JSON.parse(localStorage.getItem("thumbnail-steroid.v1")||"null");if(saved)state={...DEFAULTS,...saved}}catch(e){}
+let img=null,undoStack=[],redoStack=[],templateIdx=0;
+const TEXTF=["headline","sub","badge"],SELF=["align","highlight","pattern"],COLF=["textColor","accent","strokeColor","bg1","bg2"],
+ NUMF=["cw","ch","fontSize","stroke","photoScale","photoX","darken"];
+function syncInputs(){
+  $("headline").value=state.headline;$("sub").value=state.sub;$("badge").value=state.badge;
+  for(const f of SELF)$(f).value=state[f];for(const f of COLF)$(f).value=state[f];
+  $("cw").value=state.w;$("ch").value=state.h;$("fontSize").value=state.fontSize;$("stroke").value=state.stroke;
+  $("photoScale").value=state.photoScale;$("photoX").value=state.photoX;$("darken").value=state.darken;
+  $("safeZones").checked=!!state.safeZones;$("smallPreview").checked=!!state.smallPreview;
+  $("fontSizeVal").textContent="("+state.fontSize+"px max, auto-fits)";
+}
+function snapshot(){undoStack.push(JSON.stringify({...state,photo:undefined,variants:undefined}));if(undoStack.length>60)undoStack.shift();redoStack=[]}
+function save(){try{localStorage.setItem("thumbnail-steroid.v1",JSON.stringify(state))}catch(e){
+  try{localStorage.setItem("thumbnail-steroid.v1",JSON.stringify({...state,photo:null}));$("status").textContent="Photo too large to autosave — design saved without it. Export JSON for a full backup."}catch(e2){}}}
+function loadPhoto(src){if(!src){img=null;draw();return}const i=new Image();i.onload=()=>{img=i;draw()};i.src=src}
+function drawPattern(ctx,w,h){
+  ctx.save();ctx.globalAlpha=.16;ctx.fillStyle="#ffffff";ctx.strokeStyle="#ffffff";
+  if(state.pattern==="circles"){for(let i=0;i<14;i++){ctx.beginPath();ctx.arc((i*337)%w,(i*211)%h,40+(i%5)*36,0,7);ctx.fill()}}
+  else if(state.pattern==="stripes"){ctx.rotate(-0.4);for(let x=-h;x<w+h;x+=90)ctx.fillRect(x,-h,34,h*3)}
+  else if(state.pattern==="grid"){ctx.lineWidth=2;for(let x=0;x<w;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}}
+  else if(state.pattern==="burst"){ctx.translate(w*0.85,h*0.5);for(let i=0;i<24;i++){ctx.rotate(Math.PI/12);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,Math.max(w,h),0,0.12);ctx.fill()}}
+  ctx.restore();
+}
+function render(ctx,w,h,forExport){
+  const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,state.bg1);g.addColorStop(1,state.bg2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  if(img){const r=THUMB_CORE.coverRect(img.naturalWidth,img.naturalHeight,w,h,state.photoScale,state.photoX);ctx.drawImage(img,r.x,r.y,r.w,r.h)}
+  drawPattern(ctx,w,h);
+  if(state.darken>0){ctx.fillStyle=`rgba(0,0,0,${state.darken/100})`;ctx.fillRect(0,0,w,h)}
+  const size=THUMB_CORE.fitFontSize(state.headline,w,h,state.fontSize*(w/1280||1));
+  const lines=THUMB_CORE.wrapWords(state.headline,14);
+  const pad=w*0.06;let x=state.align==="left"?pad:state.align==="right"?w-pad:w/2;
+  ctx.textAlign=state.align;ctx.textBaseline="top";
+  const blockH=lines.length*size*1.08;let y=Math.max(pad,(h-blockH)/2-(state.sub?size*0.35:0));
+  ctx.font=`900 ${size}px system-ui, Arial, sans-serif`;
+  if(state.highlight==="bar"){ctx.fillStyle=state.accent;const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+size*0.5;
+    const bx=state.align==="left"?pad-size*0.25:state.align==="right"?w-pad-bw+size*0.25:(w-bw)/2;
+    ctx.beginPath();ctx.roundRect(bx,y-size*0.12,bw,blockH+size*0.24,size*0.16);ctx.fill();}
+  for(const line of lines){
+    if(state.stroke>0){ctx.lineWidth=state.stroke*(w/1280||1);ctx.strokeStyle=state.strokeColor;ctx.lineJoin="round";ctx.strokeText(line,x,y)}
+    ctx.fillStyle=state.highlight==="bar"?THUMB_CORE.bestTextOn(state.accent):state.textColor;
+    if(state.highlight==="word"&&line===lines[0]){const[head,...rest]=line.split(" ");
+      ctx.fillStyle=state.accent;ctx.fillText(head,x,y);
+      if(rest.length){const hw=ctx.measureText(head+" ").width;ctx.fillStyle=state.textColor;
+        ctx.fillText(rest.join(" "),state.align==="left"?x+hw:x,y)}}
+    else ctx.fillText(line,x,y);
+    y+=size*1.08;
+  }
+  if(state.sub){ctx.font=`700 ${Math.max(20,size*0.34)}px system-ui, Arial`;ctx.fillStyle=state.accent;
+    if(state.stroke>0){ctx.lineWidth=Math.max(2,state.stroke/2);ctx.strokeStyle=state.strokeColor;ctx.strokeText(state.sub,x,y+size*0.12)}
+    ctx.fillText(state.sub,x,y+size*0.12)}
+  if(state.badge){const bs=Math.max(26,h*0.075);ctx.font=`900 ${bs}px system-ui, Arial`;
+    const bw=ctx.measureText(state.badge).width+bs*1.1;
+    ctx.fillStyle=state.accent;ctx.beginPath();ctx.roundRect(w-pad-bw,pad,bw,bs*1.55,bs*0.35);ctx.fill();
+    ctx.fillStyle=THUMB_CORE.bestTextOn(state.accent);ctx.textAlign="center";ctx.fillText(state.badge,w-pad-bw/2,pad+bs*0.24)}
+  if(state.safeZones&&!forExport){const z=THUMB_CORE.safeZones(w,h);ctx.lineWidth=Math.max(2,w/500);ctx.font=`700 ${Math.max(16,h*0.028)}px system-ui`;
+    const draw=(r,color)=>{ctx.strokeStyle=color;ctx.setLineDash([12,8]);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.fillStyle=color;ctx.textAlign="left";ctx.fillText(r.label,r.x+8,r.y+6)};
+    draw(z.titleSafe,"#22c55e");draw(z.durationBadge,"#ef4444");draw(z.mobileCrop,"#38bdf8");ctx.setLineDash([])}
+}
+function draw(){
+  const c=$("stage");c.width=state.w;c.height=state.h;
+  render(c.getContext("2d"),state.w,state.h,false);
+  c.style.filter=state.smallPreview?"blur(1.2px) saturate(.9)":"none";
+  c.style.maxWidth=state.smallPreview?"240px":"100%";
+  const r=THUMB_CORE.scoreDesign(state);
+  $("scoreNum").textContent=r.score;
+  $("scoreVerdict").textContent=r.score>=80?"Feed-ready. Export it.":r.score>=55?"Close — fix the warnings below.":"Hard to read at feed size — start with contrast and word count.";
+  $("checks").innerHTML=r.checks.map(x=>`<div class="check ${x.status}"><strong>${x.label}</strong> <span class="mut small">(${x.pts}/${x.max})</span><br><span class="small">${x.fix}</span></div>`).join("");
+  save();
+}
+function update(mut){snapshot();mut();syncInputs();draw()}
+$("presets").innerHTML=THUMB_CORE.PRESETS.map(p=>`<span class="preset"><button data-preset="${p.id}">${p.name}</button></span>`).join("");
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{const p=THUMB_CORE.PRESETS.find(x=>x.id===b.dataset.preset);
+  update(()=>{state.preset=p.id;state.w=p.w;state.h=p.h});$("status").textContent=p.name+" — safe zones adapt automatically."});
+for(const f of TEXTF)$(f).addEventListener("input",e=>{state[f]=e.target.value;draw()});
+for(const f of SELF)$(f).addEventListener("change",e=>update(()=>state[f]=e.target.value));
+for(const f of COLF)$(f).addEventListener("input",e=>{state[f]=e.target.value;draw()});
+$("fontSize").oninput=e=>{state.fontSize=+e.target.value;$("fontSizeVal").textContent="("+state.fontSize+"px max, auto-fits)";draw()};
+$("stroke").oninput=e=>{state.stroke=+e.target.value;draw()};
+$("photoScale").oninput=e=>{state.photoScale=+e.target.value;draw()};
+$("photoX").oninput=e=>{state.photoX=+e.target.value;draw()};
+$("darken").oninput=e=>{state.darken=+e.target.value;draw()};
+$("cw").onchange=e=>update(()=>state.w=Math.min(4000,Math.max(200,+e.target.value||1280)));
+$("ch").onchange=e=>update(()=>state.h=Math.min(4000,Math.max(200,+e.target.value||720)));
+$("safeZones").onchange=e=>{state.safeZones=e.target.checked;draw()};
+$("smallPreview").onchange=e=>{state.smallPreview=e.target.checked;draw()};
+$("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>update(()=>{state.photo=r.result;loadPhoto(r.result)});r.readAsDataURL(f)};
+$("removePhotoBtn").onclick=()=>update(()=>{state.photo=null;img=null});
+$("sampleBtn").onclick=()=>{const t=THUMB_CORE.TEMPLATES[templateIdx++%THUMB_CORE.TEMPLATES.length];
+  update(()=>Object.assign(state,{headline:t.headline,sub:t.sub,badge:t.badge,bg1:t.bg1,bg2:t.bg2,textColor:t.textColor,accent:t.accent,pattern:t.pattern}));
+  $("status").textContent="Template: "+t.name+" — click again for the next one."};
+$("randomBtn").onclick=()=>{const p=THUMB_CORE.PALETTES[Math.floor(Math.random()*THUMB_CORE.PALETTES.length)];
+  update(()=>Object.assign(state,{bg1:p[0],bg2:p[1],textColor:p[2],accent:p[3]}))};
+function exportPng(scale){
+  const c=document.createElement("canvas");c.width=state.w*scale;c.height=state.h*scale;
+  const ctx=c.getContext("2d");ctx.scale(scale,scale);render(ctx,state.w,state.h,true);
+  c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);
+    a.download=`thumbnail-${state.w*scale}x${state.h*scale}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    $("status").textContent=`Exported ${state.w*scale}×${state.h*scale} PNG — no watermark, ever.`},"image/png");
+}
+$("exportPngBtn").onclick=()=>exportPng(1);$("export2xBtn").onclick=()=>exportPng(2);
+$("undoBtn").onclick=()=>{if(!undoStack.length)return;redoStack.push(JSON.stringify({...state,photo:undefined,variants:undefined}));
+  Object.assign(state,JSON.parse(undoStack.pop()));syncInputs();draw()};
+$("redoBtn").onclick=()=>{if(!redoStack.length)return;undoStack.push(JSON.stringify({...state,photo:undefined,variants:undefined}));
+  Object.assign(state,JSON.parse(redoStack.pop()));syncInputs();draw()};
+function renderVariants(){
+  $("variants").innerHTML=state.variants.length?state.variants.map((v,i)=>`<figure><img src="${v.thumb}" alt="Variant ${i+1}: ${v.headline.replace(/"/g,"")}"><figcaption class="small">Variant ${i+1} · score ${v.score} <button class="btn2" data-restore="${i}">Restore</button> <button class="btn2" data-del="${i}">Delete</button></figcaption></figure>`).join(""):'<p class="mut">No variants yet.</p>';
+  document.querySelectorAll("[data-restore]").forEach(b=>b.onclick=()=>update(()=>Object.assign(state,JSON.parse(state.variants[+b.dataset.restore].settings))));
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{state.variants.splice(+b.dataset.del,1);renderVariants();save()});
+}
+$("variantBtn").onclick=()=>{
+  const c=document.createElement("canvas");const scale=360/state.w;c.width=360;c.height=Math.round(state.h*scale);
+  const ctx=c.getContext("2d");ctx.scale(scale,scale);render(ctx,state.w,state.h,true);
+  state.variants.unshift({thumb:c.toDataURL("image/jpeg",0.8),headline:state.headline,score:THUMB_CORE.scoreDesign(state).score,
+    settings:JSON.stringify({...state,photo:undefined,variants:undefined})});
+  state.variants=state.variants.slice(0,8);renderVariants();save();$("status").textContent="Variant saved — change something bold and save another to compare.";
+};
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("exportBtn").onclick=()=>download("thumbnail-steroid-project.json",JSON.stringify(state,null,2));
+$("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>4e6){$("status").textContent="Import refused: file over 4 MB.";return}
+  try{const d=JSON.parse(await f.text());if(typeof d!=="object"||!d||typeof d.headline!=="string")throw 0;
+    state={...DEFAULTS,...d,variants:Array.isArray(d.variants)?d.variants.slice(0,8):[]};
+    syncInputs();loadPhoto(state.photo);renderVariants();draw();$("status").textContent="Project imported."}
+  catch(err){$("status").textContent="Import failed: not a valid Thumbnail Steroid JSON file."}};
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?$("redoBtn").click():$("undoBtn").click()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();exportPng(1)}});
+syncInputs();loadPhoto(state.photo);renderVariants();draw();
+</script>
+</body>
+</html>
