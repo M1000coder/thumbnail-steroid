@@ -2,7 +2,10 @@
 
 ![Thumbnail Steroid hero](assets/hero.svg)
 
-**Big words. Real contrast. Clean PNG — a complete thumbnail studio in one free file.**
+**Big words, real contrast, clean PNG — no watermark on the export.**
+
+> Proof: six platform presets, templates, a WCAG contrast checker and safe-zone guides, rendered on a local canvas.
+> **Try it: open `index.html`, pick a template, change three words, export PNG.**
 
 Free forever (MIT) · No account · No watermark · No build step · Your photos never leave your device.
 
